@@ -35,20 +35,3 @@ python src/main.py --data-dir ./sample --epochs 10 --batch-size 16
 ```bash
 python src/evaluate.py --model-path checkpoints/best_model.pth
 ```
-
-## Project Structure
-
-See [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md) for the modular architecture.
-
-## Transfer to Cloud
-
-```bash
-# Push code to Git (data stays local)
-git push origin main
-
-# On cloud machine
-git clone <repo-url>
-pip install -r requirements.txt
-# Download full data separately
-python src/main.py --data-dir /path/to/full/data
-```
