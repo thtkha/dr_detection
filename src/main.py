@@ -46,7 +46,16 @@ def main():
     # Load labels
     print(f"\nLoading data from {args.labels_file}...")
     labels_df = pd.read_csv(args.labels_file)
-    print(f"Total samples: {len(labels_df)}")
+    print(f"Total samples in CSV: {len(labels_df)}")
+    
+    # Filter to only existing images
+    from dataset import filter_existing_images
+    labels_df = filter_existing_images(labels_df, args.data_dir)
+    
+    if len(labels_df) == 0:
+        print("Error: No images found in the data directory!")
+        return
+    
     print(f"\nClass distribution:")
     print(labels_df['level'].value_counts().sort_index())
     

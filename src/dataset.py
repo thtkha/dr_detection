@@ -52,6 +52,11 @@ class DRDataset(Dataset):
         # Read image
         img_path = self.image_dir / f"{img_name}.jpeg"
         image = cv2.imread(str(img_path))
+        
+        # Check if image was loaded successfully
+        if image is None:
+            raise FileNotFoundError(f"Image not found or cannot be read: {img_path}")
+        
         image = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
         
         # Apply transforms
@@ -90,6 +95,26 @@ def get_val_transforms(image_size=224):
     ])
 
 
+def filter_existing_images(labels_df, image_dir):
+    """Filter labels to only include images that exist."""
+    image_dir = Path(image_dir)
+    
+    def image_exists(img_name):
+        img_path = image_dir / f"{img_name}.jpeg"
+        return img_path.exists()
+    
+    # Filter to only existing images
+    mask = labels_df['image'].apply(image_exists)
+    filtered_df = labels_df[mask].copy()
+    
+    missing_count = len(labels_df) - len(filtered_df)
+    if missing_count > 0:
+        print(f"  Warning: {missing_count} images from labels not found in {image_dir}")
+        print(f"  Using {len(filtered_df)} available images")
+    
+    return filtered_df
+
+
 def create_dataloaders(
     data_dir,
     labels_file,
@@ -116,6 +141,9 @@ def create_dataloaders(
     """
     # Read labels
     labels_df = pd.read_csv(labels_file)
+    
+    # Filter to only existing images
+    labels_df = filter_existing_images(labels_df, data_dir)
     
     # Split into train and validation
     train_df = labels_df.iloc[train_idx].copy()
