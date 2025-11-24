@@ -1,0 +1,121 @@
+"""
+main.py - Main orchestration script.
+
+This is the entry point for training. It handles:
+- Data loading
+- Cross-validation setup
+- Training execution
+"""
+
+import sys
+from pathlib import Path
+import pandas as pd
+from sklearn.model_selection import StratifiedKFold
+
+from args import get_args
+from utils import set_seed
+from model import create_model
+from dataset import create_dataloaders
+from trainer import Trainer
+
+
+def main():
+    """Main training pipeline."""
+    # Parse arguments
+    args = get_args()
+    
+    # Set random seed
+    set_seed(args.seed)
+    
+    # Print configuration
+    print("="*60)
+    print("DIABETIC RETINOPATHY DETECTION - TRAINING")
+    print("="*60)
+    print("\nConfiguration:")
+    print(f"  Data directory: {args.data_dir}")
+    print(f"  Labels file: {args.labels_file}")
+    print(f"  Backbone: {args.backbone}")
+    print(f"  Image size: {args.image_size}")
+    print(f"  Batch size: {args.batch_size}")
+    print(f"  Epochs: {args.epochs}")
+    print(f"  Learning rate: {args.learning_rate}")
+    print(f"  Number of folds: {args.num_folds}")
+    print(f"  Device: {args.device}")
+    print("="*60)
+    
+    # Load labels
+    print(f"\nLoading data from {args.labels_file}...")
+    labels_df = pd.read_csv(args.labels_file)
+    print(f"Total samples: {len(labels_df)}")
+    print(f"\nClass distribution:")
+    print(labels_df['level'].value_counts().sort_index())
+    
+    # Setup cross-validation
+    skf = StratifiedKFold(
+        n_splits=args.num_folds,
+        shuffle=True,
+        random_state=args.seed
+    )
+    
+    fold_scores = []
+    
+    # Train each fold
+    for fold, (train_idx, val_idx) in enumerate(skf.split(labels_df, labels_df['level']), 1):
+        # Skip if specific fold is specified
+        if args.fold is not None and fold != args.fold:
+            continue
+        
+        print("\n" + "="*60)
+        print(f"FOLD {fold}/{args.num_folds}")
+        print("="*60)
+        print(f"Train samples: {len(train_idx)}")
+        print(f"Val samples: {len(val_idx)}")
+        
+        # Create dataloaders
+        train_loader, val_loader = create_dataloaders(
+            data_dir=args.data_dir,
+            labels_file=args.labels_file,
+            train_idx=train_idx,
+            val_idx=val_idx,
+            batch_size=args.batch_size,
+            num_workers=args.num_workers,
+            image_size=args.image_size
+        )
+        
+        # Create model
+        model = create_model(
+            backbone=args.backbone,
+            num_classes=args.num_classes,
+            pretrained=args.pretrained,
+            device=args.device
+        )
+        
+        # Create trainer
+        trainer = Trainer(model, train_loader, val_loader, args)
+        
+        # Train
+        best_score = trainer.fit()
+        fold_scores.append(best_score)
+        
+        print(f"\nFold {fold} complete. Best QWK: {best_score:.4f}")
+        
+        # If training only one fold, break
+        if args.fold is not None:
+            break
+    
+    # Print overall results
+    if len(fold_scores) > 1:
+        print("\n" + "="*60)
+        print("CROSS-VALIDATION RESULTS")
+        print("="*60)
+        for i, score in enumerate(fold_scores, 1):
+            print(f"Fold {i}: {score:.4f}")
+        print(f"\nMean QWK: {sum(fold_scores)/len(fold_scores):.4f}")
+        print(f"Std QWK: {pd.Series(fold_scores).std():.4f}")
+        print("="*60)
+    
+    print("\nTraining complete! 🎉")
+
+
+if __name__ == '__main__':
+    main()

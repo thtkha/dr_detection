@@ -1,0 +1,46 @@
+# Data files (downloaded separately)
+sample/
+train/
+test/
+*.jpeg
+*.jpg
+*.png
+*.csv
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+env/
+ENV/
+
+# Model artifacts
+checkpoints/
+*.pth
+*.pt
+
+# Logs and outputs
+logs/
+outputs/
+*.log
+
+# Environment
+.env
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# OS
+.DS_Store
+
+# Temporary
+*.tmp
+
+# Documentation (keep local only)
+PROJECT_OVERVIEW.md
+PROJECT_STRUCTURE.md
