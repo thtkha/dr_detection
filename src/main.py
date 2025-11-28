@@ -15,7 +15,7 @@ from sklearn.model_selection import StratifiedKFold
 from args import get_args
 from utils import set_seed
 from model import create_model
-from dataset import create_dataloaders
+from dataset import create_dataloaders, create_dataloaders_from_dirs
 from trainer import Trainer
 
 
@@ -27,12 +27,31 @@ def main():
     # Set random seed
     set_seed(args.seed)
     
+    # Determine data loading mode
+    if args.train_dir:
+        data_mode = "separate_dirs"
+        train_dir = args.train_dir
+        test_dir = args.test_dir
+        print(f"  Train directory: {train_dir}")
+        if test_dir:
+            print(f"  Test directory: {test_dir}")
+    else:
+        data_mode = "single_dir"
+        train_dir = args.data_dir
+        test_dir = None
+    
     # Print configuration
     print("="*60)
     print("DIABETIC RETINOPATHY DETECTION - TRAINING")
     print("="*60)
-    print("\nConfiguration:")
-    print(f"  Data directory: {args.data_dir}")
+    print(f"\nConfiguration:")
+    print(f"  Data mode: {data_mode}")
+    if data_mode == "single_dir":
+        print(f"  Data directory: {args.data_dir}")
+    else:
+        print(f"  Train directory: {train_dir}")
+        if test_dir:
+            print(f"  Test directory: {test_dir}")
     print(f"  Labels file: {args.labels_file}")
     print(f"  Backbone: {args.backbone}")
     print(f"  Image size: {args.image_size}")
@@ -50,7 +69,7 @@ def main():
     
     # Filter to only existing images
     from dataset import filter_existing_images
-    labels_df = filter_existing_images(labels_df, args.data_dir)
+    labels_df = filter_existing_images(labels_df, train_dir)
     
     if len(labels_df) == 0:
         print("Error: No images found in the data directory!")
@@ -80,16 +99,28 @@ def main():
         print(f"Train samples: {len(train_idx)}")
         print(f"Val samples: {len(val_idx)}")
         
-        # Create dataloaders
-        train_loader, val_loader = create_dataloaders(
-            data_dir=args.data_dir,
-            labels_file=args.labels_file,
-            train_idx=train_idx,
-            val_idx=val_idx,
-            batch_size=args.batch_size,
-            num_workers=args.num_workers,
-            image_size=args.image_size
-        )
+        # Create dataloaders based on mode
+        if data_mode == "separate_dirs":
+            train_loader, val_loader, _ = create_dataloaders_from_dirs(
+                train_dir=train_dir,
+                test_dir=None,  # We don't need test loader for training
+                labels_file=args.labels_file,
+                train_idx=train_idx,
+                val_idx=val_idx,
+                batch_size=args.batch_size,
+                num_workers=args.num_workers,
+                image_size=args.image_size
+            )
+        else:
+            train_loader, val_loader = create_dataloaders(
+                data_dir=args.data_dir,
+                labels_file=args.labels_file,
+                train_idx=train_idx,
+                val_idx=val_idx,
+                batch_size=args.batch_size,
+                num_workers=args.num_workers,
+                image_size=args.image_size
+            )
         
         # Create model
         model = create_model(

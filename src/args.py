@@ -19,7 +19,19 @@ def get_args():
         '--data-dir',
         type=str,
         default='./sample',
-        help='Path to data directory containing images'
+        help='Path to data directory containing images (for single directory mode)'
+    )
+    parser.add_argument(
+        '--train-dir',
+        type=str,
+        default=None,
+        help='Path to training images directory (for separate train/test mode)'
+    )
+    parser.add_argument(
+        '--test-dir',
+        type=str,
+        default=None,
+        help='Path to test images directory (for separate train/test mode)'
     )
     parser.add_argument(
         '--labels-file',
@@ -145,7 +157,9 @@ def get_args():
     args = parser.parse_args()
     
     # Convert paths to Path objects
-    args.data_dir = Path(args.data_dir)
+    args.data_dir = Path(args.data_dir) if args.data_dir else None
+    args.train_dir = Path(args.train_dir) if args.train_dir else None
+    args.test_dir = Path(args.test_dir) if args.test_dir else None
     args.labels_file = Path(args.labels_file)
     args.output_dir = Path(args.output_dir)
     args.checkpoint_dir = Path(args.checkpoint_dir)
