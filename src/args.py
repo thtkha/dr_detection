@@ -107,6 +107,12 @@ def get_args():
         help='Number of folds for cross-validation'
     )
     parser.add_argument(
+        '--test-split-ratio',
+        type=float,
+        default=0.0,
+        help='Ratio of data to hold out for final test (0.0 = no split, use folders as-is)'
+    )
+    parser.add_argument(
         '--fold',
         type=int,
         default=None,

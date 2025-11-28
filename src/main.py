@@ -10,7 +10,7 @@ This is the entry point for training. It handles:
 import sys
 from pathlib import Path
 import pandas as pd
-from sklearn.model_selection import StratifiedKFold
+from sklearn.model_selection import StratifiedKFold, train_test_split
 
 from args import get_args
 from utils import set_seed
@@ -71,16 +71,28 @@ def main():
     from dataset import filter_existing_images
     labels_df = filter_existing_images(labels_df, train_dir)
     
-    if len(labels_df) == 0:
-        print("Error: No images found in the data directory!")
-        return
+    # Add this: Optional train/test split
+    if args.test_split_ratio and args.test_split_ratio > 0:
+        train_df, test_df = train_test_split(
+            labels_df, 
+            test_size=args.test_split_ratio,
+            random_state=args.seed,
+            stratify=labels_df['level']  # <-- This ensures proportional splitting
+        )
+        print(f"Split data: {len(train_df)} train, {len(test_df)} test")
+        
+        # Save test set for later evaluation
+        test_df.to_csv(args.output_dir / 'test_split.csv', index=False)
+        
+        # Use only training portion for cross-validation
+        labels_df = train_df
     
     print(f"\nClass distribution:")
     print(labels_df['level'].value_counts().sort_index())
     
     # Setup cross-validation
-    skf = StratifiedKFold(
-        n_splits=args.num_folds,
+    skf = StratifiedKFold(  # <-- Cross-validation is also stratified
+        n_splits=args.num_folds,  # Default: 5 folds
         shuffle=True,
         random_state=args.seed
     )
@@ -89,6 +101,9 @@ def main():
     
     # Train each fold
     for fold, (train_idx, val_idx) in enumerate(skf.split(labels_df, labels_df['level']), 1):
+        # This splits the TRAINING data into train/validation for each fold
+        # No separate test holdout
+        
         # Skip if specific fold is specified
         if args.fold is not None and fold != args.fold:
             continue
