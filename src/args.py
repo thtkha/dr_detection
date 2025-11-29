@@ -18,7 +18,7 @@ def get_args():
     parser.add_argument(
         '--data-dir',
         type=str,
-        default='./sample',
+        default='dataset_3500',
         help='Path to data directory containing images (for single directory mode)'
     )
     parser.add_argument(
@@ -42,16 +42,16 @@ def get_args():
     parser.add_argument(
         '--image-size',
         type=int,
-        default=224,
-        help='Size to resize images to (default: 224)'
+        default=300,
+        help='Size to resize images to (default: 300)'
     )
     
     # Model arguments
     parser.add_argument(
         '--backbone',
         type=str,
-        default='resnet50',
-        choices=['resnet50', 'resnet101', 'efficientnet_b0', 'efficientnet_b4'],
+        default='efficientnet_b3',
+        choices=['resnet50', 'resnet101', 'efficientnet_b0', 'efficientnet_b3', 'efficientnet_b4'],
         help='Model backbone architecture'
     )
     parser.add_argument(
@@ -71,13 +71,13 @@ def get_args():
     parser.add_argument(
         '--epochs',
         type=int,
-        default=10,
+        default=100,
         help='Number of training epochs'
     )
     parser.add_argument(
         '--batch-size',
         type=int,
-        default=16,
+        default=8,
         help='Batch size for training'
     )
     parser.add_argument(
@@ -109,7 +109,7 @@ def get_args():
     parser.add_argument(
         '--test-split-ratio',
         type=float,
-        default=0.0,
+        default=0.2,
         help='Ratio of data to hold out for final test (0.0 = no split, use folders as-is)'
     )
     parser.add_argument(

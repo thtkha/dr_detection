@@ -8,24 +8,27 @@ import torch
 import torch.nn as nn
 import torch.optim as optim
 from tqdm import tqdm
-from utils import AverageMeter, quadratic_weighted_kappa, save_checkpoint
+from utils import AverageMeter, quadratic_weighted_kappa, save_checkpoint, load_checkpoint
 
 
 class Trainer:
     """Handles model training and validation."""
     
-    def __init__(self, model, train_loader, val_loader, args):
+    def __init__(self, model, train_loader, val_loader, args, fold=None, resume_path=None):
         """
         Args:
             model: PyTorch model
             train_loader: Training DataLoader
             val_loader: Validation DataLoader
             args: Parsed arguments
+            fold: Current fold number (optional)
+            resume_path: Path to checkpoint to resume from (optional)
         """
         self.model = model
         self.train_loader = train_loader
         self.val_loader = val_loader
         self.args = args
+        self.fold = fold
         
         # Loss function
         self.criterion = nn.CrossEntropyLoss()
@@ -50,6 +53,21 @@ class Trainer:
         # Tracking
         self.best_score = 0.0
         self.start_epoch = 0
+        
+        # Load checkpoint if resuming
+        checkpoint_to_load = resume_path if resume_path else args.resume
+        
+        if checkpoint_to_load:
+            print(f"\nResuming training from checkpoint: {checkpoint_to_load}")
+            self.start_epoch, self.best_score = load_checkpoint(
+                checkpoint_to_load,
+                self.model,
+                self.optimizer
+            )
+            # Update scheduler to correct state
+            for _ in range(self.start_epoch):
+                self.scheduler.step()
+            print(f"Resuming from epoch {self.start_epoch + 1} with best score {self.best_score:.4f}\n")
         
     def train_epoch(self, epoch):
         """Train for one epoch."""
@@ -144,22 +162,32 @@ class Trainer:
             if is_best:
                 self.best_score = val_kappa
                 
-            checkpoint_path = self.args.checkpoint_dir / f'checkpoint_epoch_{epoch}.pth'
+            # Construct checkpoint names with fold info if available
+            if self.fold is not None:
+                ckpt_name = f'checkpoint_fold_{self.fold}_epoch_{epoch}.pth'
+                best_name = f'best_model_fold_{self.fold}.pth'
+            else:
+                ckpt_name = f'checkpoint_epoch_{epoch}.pth'
+                best_name = 'best_model.pth'
+
+            checkpoint_path = self.args.checkpoint_dir / ckpt_name
             save_checkpoint({
                 'epoch': epoch,
                 'model_state_dict': self.model.state_dict(),
                 'optimizer_state_dict': self.optimizer.state_dict(),
                 'best_score': self.best_score,
                 'val_kappa': val_kappa,
+                'fold': self.fold
             }, filename=checkpoint_path)
             
             # Save best model separately
             if is_best:
-                best_path = self.args.checkpoint_dir / 'best_model.pth'
+                best_path = self.args.checkpoint_dir / best_name
                 save_checkpoint({
                     'epoch': epoch,
                     'model_state_dict': self.model.state_dict(),
                     'best_score': self.best_score,
+                    'fold': self.fold
                 }, filename=best_path)
                 print(f"  ✓ New best model! QWK: {self.best_score:.4f}")
             

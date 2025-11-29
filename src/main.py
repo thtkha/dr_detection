@@ -24,8 +24,8 @@ def main():
     # Parse arguments
     args = get_args()
     
-    # Set random seed
-    set_seed(args.seed)
+    # Set random seed - This ensures reproducibility
+    set_seed(args.seed)  # Default: 42
     
     # Determine data loading mode
     if args.train_dir:
@@ -71,30 +71,26 @@ def main():
     from dataset import filter_existing_images
     labels_df = filter_existing_images(labels_df, train_dir)
     
-    # Add this: Optional train/test split
+    # Stratified split with fixed seed
     if args.test_split_ratio and args.test_split_ratio > 0:
         train_df, test_df = train_test_split(
             labels_df, 
             test_size=args.test_split_ratio,
-            random_state=args.seed,
-            stratify=labels_df['level']  # <-- This ensures proportional splitting
+            random_state=args.seed,  # Fixed seed here too!
+            stratify=labels_df['level']
         )
-        print(f"Split data: {len(train_df)} train, {len(test_df)} test")
-        
-        # Save test set for later evaluation
+        # Save test set for reproducibility
         test_df.to_csv(args.output_dir / 'test_split.csv', index=False)
-        
-        # Use only training portion for cross-validation
         labels_df = train_df
     
     print(f"\nClass distribution:")
     print(labels_df['level'].value_counts().sort_index())
     
-    # Setup cross-validation
-    skf = StratifiedKFold(  # <-- Cross-validation is also stratified
-        n_splits=args.num_folds,  # Default: 5 folds
+    # Cross-validation also uses fixed seed
+    skf = StratifiedKFold(
+        n_splits=args.num_folds,
         shuffle=True,
-        random_state=args.seed
+        random_state=args.seed  # And here!
     )
     
     fold_scores = []
@@ -145,8 +141,28 @@ def main():
             device=args.device
         )
         
+        # Auto-resume logic: Find latest checkpoint for this fold
+        fold_resume_path = None
+        if not args.resume:  # Only auto-resume if user didn't specify a specific checkpoint
+            checkpoint_dir = Path(args.checkpoint_dir)
+            # Look for checkpoints like checkpoint_fold_1_epoch_100.pth
+            fold_checkpoints = list(checkpoint_dir.glob(f'checkpoint_fold_{fold}_epoch_*.pth'))
+            if fold_checkpoints:
+                # Sort by epoch number
+                # Extract epoch number from filename: ...epoch_100.pth
+                def get_epoch(p):
+                    try:
+                        return int(p.stem.split('_epoch_')[1])
+                    except (IndexError, ValueError):
+                        return 0
+                
+                latest_ckpt = max(fold_checkpoints, key=get_epoch)
+                print(f"  Auto-resuming fold {fold} from: {latest_ckpt}")
+                fold_resume_path = str(latest_ckpt)
+        
         # Create trainer
-        trainer = Trainer(model, train_loader, val_loader, args)
+        # We pass the fold-specific resume path via a new argument to avoid modifying global args
+        trainer = Trainer(model, train_loader, val_loader, args, fold=fold, resume_path=fold_resume_path)
         
         # Train
         best_score = trainer.fit()

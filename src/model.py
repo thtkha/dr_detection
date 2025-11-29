@@ -40,6 +40,11 @@ class DRModel(nn.Module):
             self.backbone = models.efficientnet_b0(pretrained=pretrained)
             num_features = self.backbone.classifier[1].in_features
             self.backbone.classifier = nn.Identity()
+
+        elif backbone == 'efficientnet_b3':
+            self.backbone = models.efficientnet_b3(pretrained=pretrained)
+            num_features = self.backbone.classifier[1].in_features
+            self.backbone.classifier = nn.Identity()
             
         elif backbone == 'efficientnet_b4':
             self.backbone = models.efficientnet_b4(pretrained=pretrained)

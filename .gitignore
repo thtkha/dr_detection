@@ -1,4 +1,6 @@
 # Data files (downloaded separately)
+/dataset
+/dataset_3500
 sample/
 train/
 test/
@@ -6,6 +8,8 @@ test/
 *.jpg
 *.png
 *.csv
+!sampleSubmission.csv
+!trainLabels.csv
 
 # Python
 __pycache__/
@@ -26,6 +30,7 @@ checkpoints/
 # Logs and outputs
 logs/
 outputs/
+evaluation/
 *.log
 
 # Environment

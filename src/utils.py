@@ -4,6 +4,7 @@ utils.py - Utility functions.
 This module provides helper functions used throughout the pipeline.
 """
 
+import os
 import random
 import numpy as np
 import torch
@@ -63,7 +64,13 @@ def save_checkpoint(state, filename='checkpoint.pth'):
 
 def load_checkpoint(filename, model, optimizer=None):
     """Load model checkpoint."""
-    checkpoint = torch.load(filename)
+    if not os.path.exists(filename):
+        raise FileNotFoundError(f"Checkpoint not found: {filename}")
+    
+    # Load with map_location to handle device compatibility
+    device = next(model.parameters()).device
+    checkpoint = torch.load(filename, map_location=device)
+    
     model.load_state_dict(checkpoint['model_state_dict'])
     
     if optimizer is not None and 'optimizer_state_dict' in checkpoint:
